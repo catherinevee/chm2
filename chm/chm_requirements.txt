@@ -79,7 +79,7 @@ email-validator==2.1.0
 
 # Data Processing & Time-series
 # ------------------------------
-numpy==1.24.3
+numpy==2.0.2
 pandas==2.1.4
 influxdb-client==1.38.0  # Time-series metrics storage
 
