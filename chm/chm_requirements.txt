@@ -56,7 +56,7 @@ aioredis==2.0.1
 
 # Background Tasks & Scheduling
 # ------------------------------
-celery[redis]==5.3.4
+celery[redis]==5.5.3
 flower==2.0.1  # Celery monitoring
 celery-beat==2.5.0  # Scheduled tasks
 
