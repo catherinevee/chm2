@@ -118,7 +118,7 @@ pydantic-openapi-schema==1.3.0
 
 # Performance Testing
 # -------------------
-locust==2.19.1  # Load testing
+locust==2.34.0  # Load testing
 
 # Additional Network Discovery
 # -----------------------------
