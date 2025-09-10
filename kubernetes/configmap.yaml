@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chm-config
+  namespace: chm
+data:
+  APP_NAME: "CHM - Catalyst Health Monitor"
+  ENVIRONMENT: "production"
+  DEBUG: "false"
+  LOG_LEVEL: "INFO"
+  HOST: "0.0.0.0"
+  PORT: "8000"
+  WORKERS: "4"
+  
+  # Database Configuration
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DB_NAME: "chm"
+  DB_POOL_SIZE: "20"
+  DB_MAX_OVERFLOW: "10"
+  
+  # Redis Configuration
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  REDIS_POOL_SIZE: "10"
+  
+  # Monitoring Configuration
+  MONITORING_DEFAULT_INTERVAL: "300"
+  MONITORING_MAX_CONCURRENT_TASKS: "100"
+  SNMP_DEFAULT_VERSION: "2c"
+  SNMP_TIMEOUT: "5"
+  SSH_TIMEOUT: "30"
+  
+  # Alert Configuration
+  MAX_ALERTS_PER_DEVICE: "100"
+  ALERT_DEDUPLICATION_WINDOW: "300"
+  
+  # Feature Flags
+  ENABLE_MFA: "true"
+  ENABLE_METRICS: "true"
+  ENABLE_DOCS: "false"
+  ENABLE_WEBSOCKET: "true"

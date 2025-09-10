@@ -1,0 +1,45 @@
+codecov:
+  require_ci_to_pass: yes
+  bot: "codecov-bot"
+
+coverage:
+  precision: 2
+  round: down
+  range: "70...100"
+  
+  status:
+    project:
+      default:
+        target: 80%
+        threshold: 5%
+        paths:
+          - "chm/"
+    patch:
+      default:
+        target: 80%
+        threshold: 5%
+    changes: no
+
+parsers:
+  gcov:
+    branch_detection:
+      conditional: yes
+      loop: yes
+      method: no
+      macro: no
+
+comment:
+  layout: "reach,diff,flags,files,footer"
+  behavior: default
+  require_changes: no
+  require_base: no
+  require_head: yes
+
+ignore:
+  - "chm/tests/**/*"
+  - "chm/docs/**/*"
+  - "chm/scripts/**/*"
+  - "chm/**/__pycache__/**/*"
+  - "chm/**/test_*.py"
+  - "chm/**/*_test.py"
+  - "chm/migrations/**/*"

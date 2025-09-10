@@ -1,0 +1,210 @@
+groups:
+- name: chm_infrastructure_alerts
+  interval: 30s
+  rules:
+  # Database Alerts
+  - alert: PostgreSQLDown
+    expr: up{job="postgres"} == 0
+    for: 1m
+    labels:
+      severity: critical
+      component: database
+    annotations:
+      summary: "PostgreSQL database is down"
+      description: "PostgreSQL instance {{ $labels.instance }} has been down for more than 1 minute."
+
+  - alert: PostgreSQLHighConnections
+    expr: pg_stat_database_numbackends{datname="chm"} / pg_settings_max_connections > 0.8
+    for: 5m
+    labels:
+      severity: warning
+      component: database
+    annotations:
+      summary: "PostgreSQL connection pool near limit"
+      description: "PostgreSQL is using more than 80% of max connections (current: {{ $value | humanizePercentage }})"
+
+  - alert: PostgreSQLSlowQueries
+    expr: rate(pg_stat_statements_mean_exec_time_seconds[5m]) > 1
+    for: 5m
+    labels:
+      severity: warning
+      component: database
+    annotations:
+      summary: "PostgreSQL slow queries detected"
+      description: "Average query execution time is above 1 second"
+
+  - alert: PostgreSQLHighDiskUsage
+    expr: pg_database_size_bytes{datname="chm"} > 50000000000
+    for: 10m
+    labels:
+      severity: warning
+      component: database
+    annotations:
+      summary: "PostgreSQL database size is large"
+      description: "CHM database size is above 50GB (current: {{ $value | humanize }})"
+
+  - alert: PostgreSQLReplicationLag
+    expr: pg_replication_lag_seconds > 10
+    for: 5m
+    labels:
+      severity: warning
+      component: database
+    annotations:
+      summary: "PostgreSQL replication lag detected"
+      description: "Replication lag is above 10 seconds (current: {{ $value }}s)"
+
+  # Redis Alerts
+  - alert: RedisDown
+    expr: up{job="redis"} == 0
+    for: 1m
+    labels:
+      severity: critical
+      component: cache
+    annotations:
+      summary: "Redis cache is down"
+      description: "Redis instance {{ $labels.instance }} has been down for more than 1 minute."
+
+  - alert: RedisHighMemoryUsage
+    expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+    for: 5m
+    labels:
+      severity: warning
+      component: cache
+    annotations:
+      summary: "Redis memory usage is high"
+      description: "Redis is using more than 90% of max memory (current: {{ $value | humanizePercentage }})"
+
+  - alert: RedisHighKeyEviction
+    expr: rate(redis_evicted_keys_total[5m]) > 100
+    for: 5m
+    labels:
+      severity: warning
+      component: cache
+    annotations:
+      summary: "High Redis key eviction rate"
+      description: "More than 100 keys evicted per second (current: {{ $value }})"
+
+  - alert: RedisHighConnections
+    expr: redis_connected_clients > 1000
+    for: 5m
+    labels:
+      severity: warning
+      component: cache
+    annotations:
+      summary: "High number of Redis connections"
+      description: "More than 1000 connected clients to Redis (current: {{ $value }})"
+
+  # CPU Alerts
+  - alert: HighCPUUsage
+    expr: rate(process_cpu_seconds_total[5m]) * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+      component: system
+    annotations:
+      summary: "High CPU usage detected"
+      description: "CPU usage is above 80% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  - alert: VeryHighCPUUsage
+    expr: rate(process_cpu_seconds_total[5m]) * 100 > 95
+    for: 2m
+    labels:
+      severity: critical
+      component: system
+    annotations:
+      summary: "Very high CPU usage detected"
+      description: "CPU usage is above 95% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  # Memory Alerts
+  - alert: HighMemoryUsage
+    expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+    for: 5m
+    labels:
+      severity: warning
+      component: system
+    annotations:
+      summary: "High memory usage detected"
+      description: "Memory usage is above 85% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  - alert: VeryHighMemoryUsage
+    expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95
+    for: 2m
+    labels:
+      severity: critical
+      component: system
+    annotations:
+      summary: "Very high memory usage detected"
+      description: "Memory usage is above 95% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  # Disk Alerts
+  - alert: HighDiskUsage
+    expr: (1 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 80
+    for: 5m
+    labels:
+      severity: warning
+      component: system
+    annotations:
+      summary: "High disk usage detected"
+      description: "Disk usage is above 80% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  - alert: VeryHighDiskUsage
+    expr: (1 - (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})) * 100 > 90
+    for: 2m
+    labels:
+      severity: critical
+      component: system
+    annotations:
+      summary: "Very high disk usage detected"
+      description: "Disk usage is above 90% on {{ $labels.instance }} (current: {{ $value }}%)"
+
+  - alert: DiskWillFillIn24Hours
+    expr: predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[6h], 24*3600) < 0
+    for: 1h
+    labels:
+      severity: warning
+      component: system
+    annotations:
+      summary: "Disk will fill in 24 hours"
+      description: "Filesystem on {{ $labels.instance }} will fill up within 24 hours at current write rate"
+
+  # Network Alerts
+  - alert: HighNetworkTraffic
+    expr: rate(node_network_receive_bytes_total[5m]) > 100000000
+    for: 5m
+    labels:
+      severity: warning
+      component: network
+    annotations:
+      summary: "High network traffic detected"
+      description: "Network receive traffic is above 100MB/s on {{ $labels.instance }}"
+
+  - alert: NetworkErrors
+    expr: rate(node_network_receive_errs_total[5m]) > 0.01 or rate(node_network_transmit_errs_total[5m]) > 0.01
+    for: 5m
+    labels:
+      severity: warning
+      component: network
+    annotations:
+      summary: "Network errors detected"
+      description: "Network errors detected on {{ $labels.instance }}"
+
+  # Container/Pod Alerts (Kubernetes)
+  - alert: PodCrashLooping
+    expr: rate(kube_pod_container_status_restarts_total[15m]) > 0
+    for: 5m
+    labels:
+      severity: critical
+      component: kubernetes
+    annotations:
+      summary: "Pod is crash looping"
+      description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is crash looping"
+
+  - alert: PodNotReady
+    expr: kube_pod_status_ready{condition="false"} == 1
+    for: 5m
+    labels:
+      severity: warning
+      component: kubernetes
+    annotations:
+      summary: "Pod is not ready"
+      description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} has been not ready for more than 5 minutes"

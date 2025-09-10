@@ -1,0 +1,207 @@
+name: CD Pipeline
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+        - staging
+        - production
+      version:
+        description: 'Version to deploy (leave empty for latest)'
+        required: false
+
+env:
+  DOCKER_REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  HELM_VERSION: '3.12.0'
+  KUBECTL_VERSION: '1.28.0'
+
+jobs:
+  prepare:
+    name: Prepare Deployment
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      environment: ${{ steps.environment.outputs.environment }}
+    steps:
+    - name: Determine version
+      id: version
+      run: |
+        if [ "${{ github.event_name }}" == "release" ]; then
+          echo "version=${{ github.event.release.tag_name }}" >> $GITHUB_OUTPUT
+        elif [ -n "${{ github.event.inputs.version }}" ]; then
+          echo "version=${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
+        else
+          echo "version=latest" >> $GITHUB_OUTPUT
+        fi
+    
+    - name: Determine environment
+      id: environment
+      run: |
+        if [ "${{ github.event_name }}" == "release" ]; then
+          echo "environment=production" >> $GITHUB_OUTPUT
+        else
+          echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
+        fi
+
+  deploy:
+    name: Deploy to ${{ needs.prepare.outputs.environment }}
+    runs-on: ubuntu-latest
+    needs: prepare
+    environment:
+      name: ${{ needs.prepare.outputs.environment }}
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Helm
+      uses: azure/setup-helm@v3
+      with:
+        version: ${{ env.HELM_VERSION }}
+    
+    - name: Setup kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: ${{ env.KUBECTL_VERSION }}
+    
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: |
+        aws eks update-kubeconfig --name chm-cluster --region ${{ secrets.AWS_REGION }}
+    
+    - name: Create namespace if not exists
+      run: |
+        kubectl create namespace chm-${{ needs.prepare.outputs.environment }} --dry-run=client -o yaml | kubectl apply -f -
+    
+    - name: Create Docker registry secret
+      run: |
+        kubectl create secret docker-registry ghcr-secret \
+          --docker-server=${{ env.DOCKER_REGISTRY }} \
+          --docker-username=${{ github.actor }} \
+          --docker-password=${{ secrets.GITHUB_TOKEN }} \
+          --namespace=chm-${{ needs.prepare.outputs.environment }} \
+          --dry-run=client -o yaml | kubectl apply -f -
+    
+    - name: Deploy with Helm
+      id: deploy
+      run: |
+        # Set environment-specific values
+        if [ "${{ needs.prepare.outputs.environment }}" == "production" ]; then
+          REPLICAS=3
+          DOMAIN="chm.yourdomain.com"
+          RESOURCES_CPU="2000m"
+          RESOURCES_MEMORY="2Gi"
+        else
+          REPLICAS=2
+          DOMAIN="staging-chm.yourdomain.com"
+          RESOURCES_CPU="1000m"
+          RESOURCES_MEMORY="1Gi"
+        fi
+        
+        # Deploy using Helm
+        helm upgrade --install chm ./helm/chm \
+          --namespace chm-${{ needs.prepare.outputs.environment }} \
+          --set image.repository=${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }} \
+          --set image.tag=${{ needs.prepare.outputs.version }} \
+          --set replicaCount=$REPLICAS \
+          --set ingress.enabled=true \
+          --set ingress.hostname=$DOMAIN \
+          --set resources.limits.cpu=$RESOURCES_CPU \
+          --set resources.limits.memory=$RESOURCES_MEMORY \
+          --set postgresql.auth.password=${{ secrets.DB_PASSWORD }} \
+          --set redis.auth.password=${{ secrets.REDIS_PASSWORD }} \
+          --set secretKey=${{ secrets.SECRET_KEY }} \
+          --set jwtSecretKey=${{ secrets.JWT_SECRET_KEY }} \
+          --wait \
+          --timeout 10m
+        
+        echo "url=https://$DOMAIN" >> $GITHUB_OUTPUT
+    
+    - name: Verify deployment
+      run: |
+        kubectl rollout status deployment/chm-app -n chm-${{ needs.prepare.outputs.environment }}
+        kubectl get pods -n chm-${{ needs.prepare.outputs.environment }}
+    
+    - name: Run smoke tests
+      run: |
+        sleep 30
+        curl -f ${{ steps.deploy.outputs.url }}/health || exit 1
+        echo "Deployment successful!"
+
+  post-deploy:
+    name: Post-Deployment Tasks
+    runs-on: ubuntu-latest
+    needs: [prepare, deploy]
+    if: success()
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Run database migrations
+      run: |
+        echo "Running database migrations..."
+        # kubectl exec -n chm-${{ needs.prepare.outputs.environment }} deployment/chm-app -- alembic upgrade head
+    
+    - name: Clear cache
+      run: |
+        echo "Clearing Redis cache..."
+        # kubectl exec -n chm-${{ needs.prepare.outputs.environment }} deployment/redis -- redis-cli FLUSHDB
+    
+    - name: Warm up cache
+      run: |
+        echo "Warming up application cache..."
+        # curl -X POST ${{ needs.deploy.outputs.url }}/api/v1/system/cache/warmup
+    
+    - name: Notify deployment
+      uses: 8398a7/action-slack@v3
+      with:
+        status: ${{ job.status }}
+        text: |
+          Deployment to ${{ needs.prepare.outputs.environment }} completed!
+          Version: ${{ needs.prepare.outputs.version }}
+          URL: ${{ needs.deploy.outputs.url }}
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+
+  rollback:
+    name: Rollback Deployment
+    runs-on: ubuntu-latest
+    needs: [prepare, deploy]
+    if: failure()
+    steps:
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ secrets.AWS_REGION }}
+    
+    - name: Update kubeconfig
+      run: |
+        aws eks update-kubeconfig --name chm-cluster --region ${{ secrets.AWS_REGION }}
+    
+    - name: Rollback deployment
+      run: |
+        echo "Rolling back deployment..."
+        helm rollback chm -n chm-${{ needs.prepare.outputs.environment }}
+        kubectl rollout status deployment/chm-app -n chm-${{ needs.prepare.outputs.environment }}
+    
+    - name: Notify rollback
+      uses: 8398a7/action-slack@v3
+      with:
+        status: failure
+        text: |
+          Deployment to ${{ needs.prepare.outputs.environment }} failed and was rolled back!
+          Version attempted: ${{ needs.prepare.outputs.version }}
+        webhook_url: ${{ secrets.SLACK_WEBHOOK }}

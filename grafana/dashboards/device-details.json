@@ -1,0 +1,316 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "chm-device-details",
+    "title": "CHM Device Details",
+    "tags": ["chm", "device", "monitoring"],
+    "timezone": "browser",
+    "schemaVersion": 30,
+    "version": 1,
+    "refresh": "30s",
+    "templating": {
+      "list": [
+        {
+          "name": "device_id",
+          "type": "query",
+          "label": "Device",
+          "query": "SELECT id, hostname FROM devices WHERE deleted_at IS NULL",
+          "current": {},
+          "options": [],
+          "includeAll": false,
+          "multi": false
+        },
+        {
+          "name": "time_range",
+          "type": "interval",
+          "label": "Time Range",
+          "options": [
+            {"text": "Last 1 hour", "value": "1h"},
+            {"text": "Last 6 hours", "value": "6h"},
+            {"text": "Last 24 hours", "value": "24h"},
+            {"text": "Last 7 days", "value": "7d"},
+            {"text": "Last 30 days", "value": "30d"}
+          ],
+          "current": {"text": "Last 24 hours", "value": "24h"}
+        }
+      ]
+    },
+    "panels": [
+      {
+        "id": 1,
+        "gridPos": {"h": 3, "w": 6, "x": 0, "y": 0},
+        "type": "stat",
+        "title": "Device Status",
+        "targets": [
+          {
+            "expr": "chm_device_status{device_id=\"$device_id\"}",
+            "legendFormat": "Status"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {"type": "value", "value": 0, "text": "OFFLINE", "color": "red"},
+              {"type": "value", "value": 1, "text": "ONLINE", "color": "green"},
+              {"type": "value", "value": 2, "text": "DEGRADED", "color": "yellow"}
+            ]
+          }
+        }
+      },
+      {
+        "id": 2,
+        "gridPos": {"h": 3, "w": 6, "x": 6, "y": 0},
+        "type": "stat",
+        "title": "Uptime",
+        "targets": [
+          {
+            "expr": "chm_device_uptime_seconds{device_id=\"$device_id\"}",
+            "legendFormat": "Uptime"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "s",
+            "decimals": 0
+          }
+        }
+      },
+      {
+        "id": 3,
+        "gridPos": {"h": 3, "w": 6, "x": 12, "y": 0},
+        "type": "stat",
+        "title": "CPU Usage",
+        "targets": [
+          {
+            "expr": "chm_device_cpu_usage_percent{device_id=\"$device_id\"}",
+            "legendFormat": "CPU"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": 0},
+                {"color": "yellow", "value": 70},
+                {"color": "red", "value": 90}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 4,
+        "gridPos": {"h": 3, "w": 6, "x": 18, "y": 0},
+        "type": "stat",
+        "title": "Memory Usage",
+        "targets": [
+          {
+            "expr": "chm_device_memory_usage_percent{device_id=\"$device_id\"}",
+            "legendFormat": "Memory"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "unit": "percent",
+            "min": 0,
+            "max": 100,
+            "thresholds": {
+              "mode": "absolute",
+              "steps": [
+                {"color": "green", "value": 0},
+                {"color": "yellow", "value": 70},
+                {"color": "red", "value": 90}
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 5,
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 3},
+        "type": "graph",
+        "title": "CPU Usage Over Time",
+        "targets": [
+          {
+            "expr": "chm_device_cpu_usage_percent{device_id=\"$device_id\"}",
+            "legendFormat": "CPU %"
+          }
+        ],
+        "yaxes": [
+          {"format": "percent", "min": 0, "max": 100, "show": true},
+          {"show": false}
+        ],
+        "lines": true,
+        "fill": 1,
+        "fillGradient": 3
+      },
+      {
+        "id": 6,
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 3},
+        "type": "graph",
+        "title": "Memory Usage Over Time",
+        "targets": [
+          {
+            "expr": "chm_device_memory_used_bytes{device_id=\"$device_id\"}",
+            "legendFormat": "Used"
+          },
+          {
+            "expr": "chm_device_memory_total_bytes{device_id=\"$device_id\"}",
+            "legendFormat": "Total"
+          }
+        ],
+        "yaxes": [
+          {"format": "bytes", "show": true},
+          {"show": false}
+        ],
+        "lines": true,
+        "fill": 1
+      },
+      {
+        "id": 7,
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 11},
+        "type": "graph",
+        "title": "Network Traffic",
+        "targets": [
+          {
+            "expr": "rate(chm_device_network_rx_bytes{device_id=\"$device_id\"}[5m])",
+            "legendFormat": "RX {{interface}}"
+          },
+          {
+            "expr": "rate(chm_device_network_tx_bytes{device_id=\"$device_id\"}[5m])",
+            "legendFormat": "TX {{interface}}"
+          }
+        ],
+        "yaxes": [
+          {"format": "Bps", "show": true},
+          {"show": false}
+        ],
+        "seriesOverrides": [
+          {"alias": "/TX.*/", "transform": "negative-Y"}
+        ]
+      },
+      {
+        "id": 8,
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 11},
+        "type": "graph",
+        "title": "Disk Usage",
+        "targets": [
+          {
+            "expr": "chm_device_disk_used_bytes{device_id=\"$device_id\"}",
+            "legendFormat": "{{mount_point}} Used"
+          },
+          {
+            "expr": "chm_device_disk_total_bytes{device_id=\"$device_id\"}",
+            "legendFormat": "{{mount_point}} Total"
+          }
+        ],
+        "yaxes": [
+          {"format": "bytes", "show": true},
+          {"show": false}
+        ],
+        "bars": true,
+        "lines": false
+      },
+      {
+        "id": 9,
+        "gridPos": {"h": 8, "w": 8, "x": 0, "y": 19},
+        "type": "graph",
+        "title": "Interface Status",
+        "targets": [
+          {
+            "expr": "chm_device_interface_status{device_id=\"$device_id\"}",
+            "legendFormat": "{{interface}}"
+          }
+        ],
+        "yaxes": [
+          {"format": "short", "min": 0, "max": 1, "show": true},
+          {"show": false}
+        ]
+      },
+      {
+        "id": 10,
+        "gridPos": {"h": 8, "w": 8, "x": 8, "y": 19},
+        "type": "graph",
+        "title": "Temperature",
+        "targets": [
+          {
+            "expr": "chm_device_temperature_celsius{device_id=\"$device_id\"}",
+            "legendFormat": "{{sensor}}"
+          }
+        ],
+        "yaxes": [
+          {"format": "celsius", "show": true},
+          {"show": false}
+        ],
+        "alert": {
+          "conditions": [
+            {
+              "evaluator": {"params": [70], "type": "gt"},
+              "operator": {"type": "and"},
+              "query": {"params": ["A", "5m", "now"]},
+              "reducer": {"params": [], "type": "avg"},
+              "type": "query"
+            }
+          ],
+          "executionErrorState": "alerting",
+          "frequency": "60s",
+          "handler": 1,
+          "name": "High Temperature Alert",
+          "noDataState": "no_data",
+          "notifications": []
+        }
+      },
+      {
+        "id": 11,
+        "gridPos": {"h": 8, "w": 8, "x": 16, "y": 19},
+        "type": "table",
+        "title": "Recent Alerts",
+        "targets": [
+          {
+            "expr": "chm_device_alerts{device_id=\"$device_id\"}",
+            "format": "table",
+            "instant": true
+          }
+        ],
+        "transformations": [
+          {
+            "id": "organize",
+            "options": {
+              "excludeByName": {},
+              "indexByName": {},
+              "renameByName": {
+                "Time": "Timestamp",
+                "severity": "Severity",
+                "title": "Alert",
+                "status": "Status"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "gridPos": {"h": 6, "w": 24, "x": 0, "y": 27},
+        "type": "logs",
+        "title": "Device Logs",
+        "targets": [
+          {
+            "expr": "{device_id=\"$device_id\"}",
+            "refId": "A"
+          }
+        ],
+        "options": {
+          "showTime": true,
+          "showLabels": true,
+          "showCommonLabels": false,
+          "wrapLogMessage": true,
+          "sortOrder": "Descending"
+        }
+      }
+    ]
+  }
+}

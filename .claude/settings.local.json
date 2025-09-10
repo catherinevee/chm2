@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh auth:*)",
+      "Bash(gh workflow:*)",
+      "Bash(gh run list:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(gh run view:*)",
+      "Bash(git rm:*)",
+      "Bash(yamllint:*)",
+      "Bash(gh api:*)",
+      "Bash(find:*)",
+      "Bash(gh run cancel:*)",
+      "Bash(python:*)",
+      "Bash(gh:*)",
+      "Read(//c/tmp/**)",
+      "Bash(grep:*)",
+      "Bash(chmod:*)",
+      "Bash(sed:*)",
+      "Bash(timeout:*)",
+      "Bash(git init:*)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

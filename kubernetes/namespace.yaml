@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: chm
+  labels:
+    app: chm
+    environment: production
